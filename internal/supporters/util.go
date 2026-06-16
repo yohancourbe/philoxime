@@ -1,25 +1,27 @@
-package main
+package supporters
 
 import (
 	"bytes"
 	"encoding/csv"
 	"fmt"
 	"os"
-	"strings"
 	"path/filepath"
+	"strings"
 )
 
-func checkExt(path string, expectedExt string) (bool, error) {
+// checkExt returns an error unless path's extension equals expectedExt
+// (compared case-insensitively).
+func checkExt(path, expectedExt string) error {
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext != expectedExt {
-		return false, fmt.Errorf("invalid file extension: got %s, want %s", ext, expectedExt)
+		return fmt.Errorf("invalid file extension: got %s, want %s", ext, expectedExt)
 	}
-	return true, nil
+	return nil
 }
 
 func normalize(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
-	s = strings.ReplaceAll(s, "\u00a0", " ")
+	s = strings.ReplaceAll(s, " ", " ")
 	return s
 }
 

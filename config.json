@@ -1,0 +1,40 @@
+{
+  "providers": [
+    {
+      "name": "ulule",
+      "match": "(?i)ulule",
+      "format": "xlsx",
+      "sheet": "Membres",
+      "columns": {
+        "name": "Nom complet",
+        "email": "e-mail",
+        "status": "statut"
+      },
+      "target": "name",
+      "filter": { "column": "status", "value": "Actif" }
+    },
+    {
+      "name": "tipee",
+      "match": "(?i)tipee",
+      "format": "csv",
+      "columns": {
+        "identifiant": "identifiant",
+        "name": "pseudonyme",
+        "email": "email"
+      },
+      "target": "name"
+    },
+    {
+      "name": "patreon",
+      "match": "(?i)patreon",
+      "format": "csv",
+      "columns": {
+        "name": "name",
+        "email": "email",
+        "status": "patron status"
+      },
+      "target": "name",
+      "filter": { "column": "status", "value": "Active patron" }
+    }
+  ]
+}

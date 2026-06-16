@@ -1,0 +1,16 @@
+# Private supporter exports (real member data)
+tests/
+
+# Compiled binary
+/philoxime
+
+# Other Go build output (test binaries, coverage, profiles)
+*.exe
+*.test
+*.out
+coverage.txt
+
+# Editor / OS cruft
+.DS_Store
+.idea/
+.vscode/
