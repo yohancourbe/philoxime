@@ -100,7 +100,7 @@ func TestIntegrationFullPipeline(t *testing.T) {
 
 	var activeSet []string
 	for _, p := range cfg.Providers {
-		active, err := ProcessProvider(p, files[p.Name])
+		active, err := ProcessProvider(p, cfg.Output.Pattern, files[p.Name])
 		if err != nil {
 			t.Fatalf("processing %s: %v", p.Name, err)
 		}
@@ -113,7 +113,13 @@ func TestIntegrationFullPipeline(t *testing.T) {
 	// Expected: Patreon actives (Alice, Shared), all Tipée (Tina, Shared),
 	// Ulule actives (Ophelia, Shared), deduplicated and sorted. Former/cancelled
 	// supporters are filtered out; "Shared Supporter" appears in all three.
-	want := []string{"Alice Active", "Ophelia Active", "Shared Supporter", "Tina Tipper"}
+	// Each record is rendered with config.json's "#name (#email)" pattern.
+	want := []string{
+		"Alice Active (alice@example.com)",
+		"Ophelia Active (ophelia@example.com)",
+		"Shared Supporter (shared@example.com)",
+		"Tina Tipper (tina@example.com)",
+	}
 	if !reflect.DeepEqual(activeSet, want) {
 		t.Errorf("active set = %v, want %v", activeSet, want)
 	}
@@ -133,13 +139,13 @@ func TestIntegrationPerProvider(t *testing.T) {
 	}
 
 	want := map[string][]string{
-		"patreon": {"Alice Active", "Shared Supporter"},
-		"tipee":   {"Tina Tipper", "Shared Supporter"},
-		"ulule":   {"Ophelia Active", "Shared Supporter"},
+		"patreon": {"Alice Active (alice@example.com)", "Shared Supporter (shared@example.com)"},
+		"tipee":   {"Tina Tipper (tina@example.com)", "Shared Supporter (shared@example.com)"},
+		"ulule":   {"Ophelia Active (ophelia@example.com)", "Shared Supporter (shared@example.com)"},
 	}
 	for _, p := range cfg.Providers {
 		t.Run(p.Name, func(t *testing.T) {
-			got, err := ProcessProvider(p, files[p.Name])
+			got, err := ProcessProvider(p, cfg.Output.Pattern, files[p.Name])
 			if err != nil {
 				t.Fatalf("ProcessProvider: %v", err)
 			}

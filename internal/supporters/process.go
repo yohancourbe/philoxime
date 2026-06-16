@@ -75,9 +75,10 @@ func readRows(p Provider, path string) ([][]string, error) {
 	}
 }
 
-// ProcessProvider reads path according to the provider config and returns the
-// target-column value of every record that passes the provider's filter.
-func ProcessProvider(p Provider, path string) ([]string, error) {
+// ProcessProvider reads path according to the provider config and returns one
+// rendered record (per the shared pattern) for every row that passes the
+// provider's filter.
+func ProcessProvider(p Provider, pattern, path string) ([]string, error) {
 	fmt.Printf("processing %s with %s\n", p.Name, path)
 
 	rows, err := readRows(p, path)
@@ -94,8 +95,9 @@ func ProcessProvider(p Provider, path string) ([]string, error) {
 		headerIdx[normalize(h)] = i
 	}
 	colIdx := map[string]int{}
-	for logical, header := range p.Columns {
-		if i, ok := headerIdx[normalize(header)]; ok {
+	for logical := range knownColumns {
+		header := p.Columns.header(logical)
+		if i, ok := headerIdx[normalize(header)]; ok && header != "" {
 			colIdx[logical] = i
 		} else {
 			colIdx[logical] = -1
@@ -120,9 +122,9 @@ func ProcessProvider(p Provider, path string) ([]string, error) {
 			}
 		}
 
-		name := get(p.Target)
-		fmt.Printf("Active %s record: %s\n", p.Name, name)
-		active = append(active, name)
+		record := render(pattern, get)
+		fmt.Printf("Active %s record: %s\n", p.Name, record)
+		active = append(active, record)
 	}
 
 	fmt.Printf("Active %s records: %d\n", p.Name, len(active))

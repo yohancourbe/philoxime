@@ -43,6 +43,7 @@ func TestProcessProvider(t *testing.T) {
 	tests := []struct {
 		name     string
 		provider Provider
+		pattern  string // defaults to "#name" when empty
 		content  string
 		want     []string
 	}{
@@ -51,20 +52,30 @@ func TestProcessProvider(t *testing.T) {
 			provider: Provider{
 				Name:    "patreon",
 				Format:  "csv",
-				Columns: map[string]string{"name": "Name", "status": "Patron Status"},
-				Target:  "name",
+				Columns: Columns{Name: "Name", Status: "Patron Status"},
 				Filter:  &Filter{Column: "status", Value: "Active patron"},
 			},
 			content: "Name,Patron Status\nAlice,Active patron\nBob,Former patron\nCarol,Active patron\n",
 			want:    []string{"Alice", "Carol"},
 		},
 		{
+			name: "pattern formats each record",
+			provider: Provider{
+				Name:    "patreon",
+				Format:  "csv",
+				Columns: Columns{Name: "Name", Email: "Email", Status: "Patron Status"},
+				Filter:  &Filter{Column: "status", Value: "Active patron"},
+			},
+			pattern: "#name (#email)",
+			content: "Name,Email,Patron Status\nAlice,alice@x.com,Active patron\nBob,bob@x.com,Former patron\n",
+			want:    []string{"Alice (alice@x.com)"},
+		},
+		{
 			name: "no filter keeps every row",
 			provider: Provider{
 				Name:    "tipee",
 				Format:  "csv",
-				Columns: map[string]string{"name": "Pseudonyme"},
-				Target:  "name",
+				Columns: Columns{Name: "Pseudonyme"},
 			},
 			content: "Pseudonyme\nAlice\nBob\n",
 			want:    []string{"Alice", "Bob"},
@@ -74,8 +85,7 @@ func TestProcessProvider(t *testing.T) {
 			provider: Provider{
 				Name:    "patreon",
 				Format:  "csv",
-				Columns: map[string]string{"name": "Name", "status": "Patron Status"},
-				Target:  "name",
+				Columns: Columns{Name: "Name", Status: "Patron Status"},
 				Filter:  &Filter{Column: "status", Value: "Active patron"},
 			},
 			content: "Name,Patron Status\nAlice,  ACTIVE PATRON  \n",
@@ -86,19 +96,17 @@ func TestProcessProvider(t *testing.T) {
 			provider: Provider{
 				Name:    "ulule",
 				Format:  "csv",
-				Columns: map[string]string{"name": "Nom complet"},
-				Target:  "name",
+				Columns: Columns{Name: "Nom complet"},
 			},
 			content: "NOM COMPLET\nAlice\n",
 			want:    []string{"Alice"},
 		},
 		{
-			name: "missing target column yields empty names",
+			name: "missing name column yields empty records",
 			provider: Provider{
 				Name:    "x",
 				Format:  "csv",
-				Columns: map[string]string{"name": "Absent"},
-				Target:  "name",
+				Columns: Columns{Name: "Absent"},
 			},
 			content: "Other\nAlice\n",
 			want:    []string{""},
@@ -108,8 +116,7 @@ func TestProcessProvider(t *testing.T) {
 			provider: Provider{
 				Name:    "x",
 				Format:  "csv",
-				Columns: map[string]string{"name": "Name"},
-				Target:  "name",
+				Columns: Columns{Name: "Name"},
 			},
 			content: "Name\n",
 			want:    []string{},
@@ -117,8 +124,12 @@ func TestProcessProvider(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			pattern := tt.pattern
+			if pattern == "" {
+				pattern = "#name"
+			}
 			path := writeTempFile(t, "data.csv", tt.content)
-			got, err := ProcessProvider(tt.provider, path)
+			got, err := ProcessProvider(tt.provider, pattern, path)
 			if err != nil {
 				t.Fatalf("ProcessProvider: unexpected error: %v", err)
 			}
@@ -131,8 +142,8 @@ func TestProcessProvider(t *testing.T) {
 
 func TestProcessProviderEmptyFile(t *testing.T) {
 	path := writeTempFile(t, "data.csv", "")
-	p := Provider{Name: "x", Format: "csv", Columns: map[string]string{"name": "Name"}, Target: "name"}
-	if _, err := ProcessProvider(p, path); err == nil {
+	p := Provider{Name: "x", Format: "csv", Columns: Columns{Name: "Name"}}
+	if _, err := ProcessProvider(p, "#name", path); err == nil {
 		t.Error("expected error for file with no rows, got nil")
 	}
 }

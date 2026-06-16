@@ -1,4 +1,8 @@
 {
+  "output": {
+    "pattern": "#name (#email)",
+    "separator": ", "
+  },
   "providers": [
     {
       "name": "ulule",
@@ -10,7 +14,6 @@
         "email": "e-mail",
         "status": "statut"
       },
-      "target": "name",
       "filter": { "column": "status", "value": "Actif" }
     },
     {
@@ -18,11 +21,9 @@
       "match": "(?i)tipee",
       "format": "csv",
       "columns": {
-        "identifiant": "identifiant",
         "name": "pseudonyme",
         "email": "email"
-      },
-      "target": "name"
+      }
     },
     {
       "name": "patreon",
@@ -33,7 +34,6 @@
         "email": "email",
         "status": "patron status"
       },
-      "target": "name",
       "filter": { "column": "status", "value": "Active patron" }
     }
   ]

@@ -11,8 +11,7 @@ func validCSVProvider() Provider {
 		Name:    "patreon",
 		Match:   "(?i)patreon",
 		Format:  "csv",
-		Columns: map[string]string{"name": "Name", "status": "Patron Status"},
-		Target:  "name",
+		Columns: Columns{Name: "Name", Status: "Patron Status"},
 		Filter:  &Filter{Column: "status", Value: "Active patron"},
 	}
 }
@@ -44,19 +43,19 @@ func TestProviderValidate(t *testing.T) {
 			wantErr: "match pattern is required",
 		},
 		{
-			name:    "empty target",
-			mutate:  func(p *Provider) { p.Target = "" },
-			wantErr: "target is required",
+			name:    "missing name column",
+			mutate:  func(p *Provider) { p.Columns.Name = "" },
+			wantErr: "columns.name is required",
 		},
 		{
-			name:    "target not in columns",
-			mutate:  func(p *Provider) { p.Target = "missing" },
-			wantErr: "is not defined in columns",
-		},
-		{
-			name:    "filter column not in columns",
+			name:    "filter column not a known column",
 			mutate:  func(p *Provider) { p.Filter = &Filter{Column: "ghost", Value: "x"} },
-			wantErr: "filter column",
+			wantErr: "must be one of name, email, status",
+		},
+		{
+			name:    "filter column has no header configured",
+			mutate:  func(p *Provider) { p.Columns.Status = ""; p.Filter = &Filter{Column: "status", Value: "x"} },
+			wantErr: "has no header configured",
 		},
 		{
 			name:   "nil filter is allowed",
@@ -87,13 +86,13 @@ func TestProviderValidate(t *testing.T) {
 func TestLoadConfig(t *testing.T) {
 	t.Run("valid config", func(t *testing.T) {
 		content := `{
+			"output": {"pattern": "#name (#email)", "separator": " | "},
 			"providers": [
 				{
 					"name": "patreon",
 					"match": "(?i)patreon",
 					"format": "csv",
-					"columns": {"name": "Name", "status": "Patron Status"},
-					"target": "name",
+					"columns": {"name": "Name", "email": "Email", "status": "Patron Status"},
 					"filter": {"column": "status", "value": "Active patron"}
 				}
 			]
@@ -103,11 +102,40 @@ func TestLoadConfig(t *testing.T) {
 		if err != nil {
 			t.Fatalf("LoadConfig: unexpected error: %v", err)
 		}
+		if cfg.Output.Pattern != "#name (#email)" {
+			t.Errorf("pattern = %q, want %q", cfg.Output.Pattern, "#name (#email)")
+		}
+		if cfg.Output.Separator != " | " {
+			t.Errorf("separator = %q, want %q", cfg.Output.Separator, " | ")
+		}
 		if len(cfg.Providers) != 1 {
 			t.Fatalf("got %d providers, want 1", len(cfg.Providers))
 		}
 		if cfg.Providers[0].Name != "patreon" {
 			t.Errorf("provider name = %q, want %q", cfg.Providers[0].Name, "patreon")
+		}
+	})
+
+	t.Run("output defaults applied when omitted", func(t *testing.T) {
+		content := `{"providers":[{"name":"x","match":"x","format":"csv","columns":{"name":"Name"}}]}`
+		path := writeTempFile(t, "config.json", content)
+		cfg, err := LoadConfig(path)
+		if err != nil {
+			t.Fatalf("LoadConfig: unexpected error: %v", err)
+		}
+		if cfg.Output.Pattern != "#name" {
+			t.Errorf("default pattern = %q, want %q", cfg.Output.Pattern, "#name")
+		}
+		if cfg.Output.Separator != ", " {
+			t.Errorf("default separator = %q, want %q", cfg.Output.Separator, ", ")
+		}
+	})
+
+	t.Run("pattern references unknown column", func(t *testing.T) {
+		content := `{"output":{"pattern":"#ghost"},"providers":[{"name":"x","match":"x","format":"csv","columns":{"name":"Name"}}]}`
+		_, err := LoadConfig(writeTempFile(t, "config.json", content))
+		if err == nil || !strings.Contains(err.Error(), "unknown column") {
+			t.Errorf("expected unknown-column error, got %v", err)
 		}
 	})
 

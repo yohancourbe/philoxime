@@ -16,7 +16,8 @@ add or change a provider there and no code changes are needed.
    regex (e.g. any filename containing `patreon`).
 3. Read the file, map each provider's logical columns (`name`, `status`, …) to the
    real headers, and keep the rows that pass the provider's filter (e.g. `status == "Active patron"`).
-4. Merge every provider's active names, sort and de-duplicate, and print the total.
+4. Merge every provider's active names, sort and de-duplicate, print the total,
+   and write the rendered list to a file (`output.txt` by default).
 
 ## Install / build
 
@@ -33,8 +34,9 @@ go install ./cmd/philoxime
 ## Usage
 
 ```bash
-./philoxime                                  # uses ./config.json, scans the current directory
+./philoxime                                  # uses ./config.json, scans the current directory, writes ./output.txt
 ./philoxime -dir exports                     # scan a specific folder of exports
+./philoxime -out supporters.txt              # write the list to a custom file
 ./philoxime -config other.json -dir exports  # custom config and directory
 ```
 
@@ -42,6 +44,10 @@ go install ./cmd/philoxime
 | --------- | ------------- | ---------------------------------------- |
 | `-config` | `config.json` | Path to the provider config file         |
 | `-dir`    | `.`           | Directory to scan for the export files   |
+| `-out`    | `output.txt`  | File to write the active-supporter list to |
+
+The list written to `-out` is the same rendered, separator-joined set that is
+printed to the console (controlled by the `output` config section below).
 
 Run without building:
 
@@ -51,11 +57,16 @@ go run ./cmd/philoxime -dir exports
 
 ## Configuration
 
-`config.json` holds a list of providers. Each provider tells philoxime how to find
-and interpret one platform's export:
+`config.json` has an `output` section that controls how the merged result is
+rendered, plus a list of providers that each tell philoxime how to find and
+interpret one platform's export:
 
 ```json
 {
+  "output": {
+    "pattern": "#name (#email)",
+    "separator": ", "
+  },
   "providers": [
     {
       "name": "patreon",
@@ -66,22 +77,40 @@ and interpret one platform's export:
         "email": "email",
         "status": "patron status"
       },
-      "target": "name",
       "filter": { "column": "status", "value": "Active patron" }
     }
   ]
 }
 ```
 
-| Field     | Required        | Meaning                                                                                  |
-| --------- | --------------- | ---------------------------------------------------------------------------------------- |
-| `name`    | yes             | Provider identifier, used in output.                                                     |
-| `match`   | yes             | Regex matched against filenames to locate this provider's export.                        |
-| `format`  | yes             | `csv` or `xlsx`.                                                                          |
-| `sheet`   | xlsx only       | Worksheet name to read.                                                                  |
-| `columns` | yes             | Maps a *logical* column key to the header as it appears in the file (case-insensitive).  |
-| `target`  | yes             | Which logical column holds the supporter name to collect. Must exist in `columns`.       |
-| `filter`  | no              | Keep only rows where `filter.column` equals `filter.value` (case-insensitive, trimmed). Omit to keep every row. |
+### Top-level fields
+
+| Field       | Required | Meaning                               |
+| ----------- | -------- | ------------------------------------- |
+| `output`    | no       | Controls how the result is rendered (below). |
+| `providers` | yes      | List of provider definitions (below). |
+
+### Output fields
+
+| Field       | Required | Meaning                                                                                                 |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| `pattern`   | no       | Template shared by every provider; each `#column` placeholder (`#name`, `#email`, `#status`) is replaced by that column's value. Defaults to `#name`. |
+| `separator` | no       | String placed between supporters in the printed list. Defaults to `", "`.                               |
+
+### Provider fields
+
+philoxime always works with three logical columns: **`name`**, **`email`** and
+**`status`**. Each provider's `columns` block maps those keys to the real headers
+in its file (any may be omitted if the file lacks that column).
+
+| Field     | Required  | Meaning                                                                                                  |
+| --------- | --------- | -------------------------------------------------------------------------------------------------------- |
+| `name`    | yes       | Provider identifier, used in output.                                                                     |
+| `match`   | yes       | Regex matched against filenames to locate this provider's export.                                        |
+| `format`  | yes       | `csv` or `xlsx`.                                                                                         |
+| `sheet`   | xlsx only | Worksheet name to read.                                                                                  |
+| `columns` | yes       | Maps the logical columns (`name`, `email`, `status`) to the headers as they appear in the file (case-insensitive). `name` is required. |
+| `filter`  | no        | Keep only rows where `filter.column` (one of `name`/`email`/`status`) equals `filter.value` (case-insensitive, trimmed). Omit to keep every row. |
 
 Notes:
 

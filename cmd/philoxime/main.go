@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"slices"
+	"strings"
 
 	"github.com/yohancourbe/philoxime/internal/supporters"
 )
@@ -28,6 +29,7 @@ func run(args []string) error {
 	fs := flag.NewFlagSet("philoxime", flag.ExitOnError)
 	configPath := fs.String("config", "config.json", "path to the provider config file")
 	dir := fs.String("dir", ".", "directory to scan for supporter exports")
+	out := fs.String("out", "output.txt", "file to write the active-supporter list to")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -50,7 +52,7 @@ func run(args []string) error {
 
 	var activeSet []string
 	for _, p := range cfg.Providers {
-		active, err := supporters.ProcessProvider(p, files[p.Name])
+		active, err := supporters.ProcessProvider(p, cfg.Output.Pattern, files[p.Name])
 		if err != nil {
 			return fmt.Errorf("processing %s: %w", p.Name, err)
 		}
@@ -64,11 +66,16 @@ func run(args []string) error {
 	fmt.Println("Processing invoked successfully")
 	fmt.Printf("\nTotal active supporters: %d\n\n", len(activeSet))
 
+	list := strings.Join(activeSet, cfg.Output.Separator)
+
 	fmt.Printf("\n%s\nActive supporters: \n\n", divider)
-	for _, name := range activeSet {
-		fmt.Print(name, ", ")
-	}
+	fmt.Print(list)
 	fmt.Printf("\n%s\n\n", divider)
+
+	if err := os.WriteFile(*out, []byte(list+"\n"), 0o644); err != nil {
+		return fmt.Errorf("writing %s: %w", *out, err)
+	}
+	fmt.Printf("Wrote %d active supporters to %s\n", len(activeSet), *out)
 
 	fmt.Println("Made with ❤️  By Yohan Courbe for Philoxime")
 

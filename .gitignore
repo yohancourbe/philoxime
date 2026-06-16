@@ -4,6 +4,9 @@ tests/
 # Compiled binary
 /philoxime
 
+# Generated supporter list (default -out target)
+/output.txt
+
 # Other Go build output (test binaries, coverage, profiles)
 *.exe
 *.test
